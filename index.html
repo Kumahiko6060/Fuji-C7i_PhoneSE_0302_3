@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>TSTS Fast-Link Pro - Precise Fix</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@900&display=swap');
+        body { margin: 0; background: #000; color: #fff; font-family: 'Roboto Condensed', sans-serif; overflow: hidden; height: 100dvh; display: flex; flex-direction: column; box-sizing: border-box; padding: 5px 10px; }
+        #header { height: 15vh; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; }
+        #ch_display { font-size: 15vw; color: #ff3b30; }
+        #speed_display { position: absolute; right: 10px; top: 10px; font-size: 5vw; color: #0f0; }
+        .grid-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex-grow: 1; margin-bottom: 5px; }
+        button { background: #1a1a1a; color: #fff; border: 2px solid #333; font-size: 8vw; border-radius: 10px; font-weight: bold; }
+        #gps_info { font-family: monospace; font-size: 3vw; color: #0f0; opacity: 0.6; text-align: center; height: 5vh; }
+    </style>
+</head>
+<body>
+    <div id="header">
+        <div id="speed_display">0 km/h</div>
+        <div id="ch_display">READY</div>
+    </div>
+    <div class="grid-container">
+        <button onclick="send(1)">1</button><button onclick="send(2)">2</button><button onclick="send(3)">3</button>
+        <button onclick="send(4)">4</button><button onclick="send(5)">5</button><button onclick="send(6)">6</button>
+        <button onclick="send(7)">7</button><button onclick="send(8)">8</button><button onclick="send(9)">9</button>
+        <button onclick="send(10)">10</button><button onclick="send(11)">11</button><button onclick="send(12)">12</button>
+    </div>
+    <div id="gps_info">LAT: --- / LNG: ---</div>
+
+    <script>
+    const firebaseConfig = { apiKey: "AIzaSyBtxTh3mcQvqNBGzxU88H12ybeldt4JhQY", databaseURL: "https://fuji-channel-7-default-rtdb.asia-southeast1.firebasedatabase.app", projectId: "fuji-channel-7" };
+    firebase.initializeApp(firebaseConfig);
+    const chRef = firebase.database().ref('currentCH');
+
+    // 判定ポイント (FirebaseのcurrentCH値に直結)
+    const CH_POINTS = [
+        { ch: 0, lat: 35.368794, lng: 138.921989, r: 50 }, // ストレート
+        { ch: 1, lat: 35.372546, lng: 138.927719, r: 50 }, // 1コーナー先
+        { ch: 2, lat: 35.373864, lng: 138.932583, r: 50 }, // コカ・コーラ
+        { ch: 3, lat: 35.369898, lng: 138.931673, r: 50 }, // 100R
+        { ch: 4, lat: 35.369629, lng: 138.927501, r: 50 }, // ダンロップ
+        { ch: 5, lat: 35.365315, lng: 138.923663, r: 50 }, // 13コーナー
+        { ch: 6, lat: 35.367840, lng: 138.922769, r: 50 }  // 最終コーナー手前 (指定座標に修正)
+    ];
+
+    let lastSentValue = -1;
+
+    function sendValue(val) {
+        if (val === lastSentValue) return;
+        // 画面表示は人間用に +1
+        document.getElementById('ch_display').innerText = "CH " + (val + 1);
+        // Firebaseには currentCH の値をそのまま送信
+        chRef.set(val); 
+        lastSentValue = val;
+    }
+
+    navigator.geolocation.watchPosition(pos => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const speed = pos.coords.speed ? pos.coords.speed * 3.6 : 0; 
+        
+        document.getElementById('gps_info').innerText = `LAT: ${lat.toFixed(6)} / LNG: ${lng.toFixed(6)}`;
+        document.getElementById('speed_display').innerText = `${Math.round(speed)} km/h`;
+
+        CH_POINTS.forEach(pt => {
+            const dist = Math.sqrt(Math.pow(lat - pt.lat, 2) + Math.pow(lng - pt.lng, 2)) * 111320;
+            if (dist < pt.r) {
+                sendValue(pt.ch);
+            }
+        });
+    }, null, { enableHighAccuracy: true, maximumAge: 0 });
+
+    function send(tvCh) {
+        sendValue(tvCh - 1);
+    }
+    </script>
+</body>
+</html>
